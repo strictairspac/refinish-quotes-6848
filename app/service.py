@@ -1,4 +1,4 @@
-from app import deltas, feedback, inventory, journal, observability, policies, release_checks, releases
+from app import deltas, feedback, inventory, journal, observability, policies, ratio, release_checks, releases
 from app.access import Actor
 from app.db import Store
 from app.domain.contracts import COMMANDS, DEMOS, OTHER_POLICY, POLICY, PROFILE, RECORDS
@@ -75,6 +75,49 @@ class CatalogService:
         actor.require("feedback")
         with self.store.transaction(write=True) as db:
             return feedback.record(db, actor.name, payload)
+
+    def item_ratio(self, actor, window=ratio.WINDOW_SETTLED, at=None, now=None,
+                   tz_offset_seconds=None):
+        """零点一刻回看：最近一天按件数算的挑中比例（只含一个比例数与计数）。
+
+        ``at`` 与 ``now`` 都表示回看基准时刻（CLI/HTTP 用 ``at``，
+        程序化调用常用 ``now``）。
+        """
+        actor.require("ratio")
+        reference = at if at is not None else now
+        with self.store.transaction() as db:
+            return ratio.item_ratio(db, window=window, now=reference,
+                                    tz_offset_seconds=tz_offset_seconds)
+
+    # 直观别名：比例/挑中率/按件数口径都指向同一实现。
+    pick_ratio = item_ratio
+    selection_ratio = item_ratio
+
+    def ratio_load_file(self, actor, path):
+        """从 JSON/JSONL 数据集文件幂等导入展示条目与挑选（整文件一个事务）。"""
+        actor.require("edit")
+        with self.store.transaction(write=True) as db:
+            return ratio.load_file(db, path)
+
+    def ratio_record_pick(self, actor, payload):
+        """登记一条件级挑选；payload 需含 selection_id/display_id/item_id。"""
+        actor.require("feedback")
+        body = object_value(payload)
+        with self.store.transaction(write=True) as db:
+            return ratio.record_pick(
+                db,
+                selection_id=body.get("selection_id") or body.get("pick_id"),
+                display_id=body.get("display_id") or body.get("impression_id"),
+                item_id=body.get("item_id") or body.get("picked_item"),
+                t_ms=body.get("ts") or body.get("timestamp") or body.get("at"),
+                actor=actor.name,
+                status=body.get("status", "committed"),
+                idem_key=body.get("idempotency_key"))
+
+    def ratio_retract_pick(self, actor, selection_id, at=None):
+        actor.require("publish")
+        with self.store.transaction(write=True) as db:
+            return ratio.retract_pick(db, selection_id, t_ms=at, actor=actor.name)
 
     def edit(self, actor, action, body, key):
         actor.require("publish" if action in {"publish", "rollback"} else

@@ -1,0 +1,10 @@
+{"type":"display","display_id":"BATCH-6","ts":"2026-12-08T10:00:00+08:00","actor":"clerk-1","items":["R-1","R-2","R-3","R-4","R-5","R-6"]}
+{"type":"pick","selection_id":"P-BATCH-3","display_id":"BATCH-6","item_id":"R-3","ts":"2026-12-08T10:01:00+08:00","attempt":1}
+{"type":"pick","selection_id":"P-BATCH-3","display_id":"BATCH-6","item_id":"R-3","ts":"2026-12-08T10:01:05+08:00","attempt":2}
+{"type":"display","display_id":"SPLIT-1","ts":"2026-12-08T11:00:00+08:00","actor":"clerk-2","items":["S-1"]}
+{"type":"display","display_id":"SPLIT-2","ts":"2026-12-08T11:00:01+08:00","actor":"clerk-2","items":["S-2"]}
+{"type":"display","display_id":"SPLIT-3","ts":"2026-12-08T11:00:02+08:00","actor":"clerk-2","items":["S-3"]}
+{"type":"display","display_id":"SPLIT-4","ts":"2026-12-08T11:00:03+08:00","actor":"clerk-2","items":["S-4"]}
+{"type":"display","display_id":"SPLIT-5","ts":"2026-12-08T11:00:04+08:00","actor":"clerk-2","items":["S-5"]}
+{"type":"display","display_id":"SPLIT-6","ts":"2026-12-08T11:00:05+08:00","actor":"clerk-2","items":["S-6"]}
+{"type":"pick","selection_id":"P-SPLIT-3","display_id":"SPLIT-3","item_id":"S-3","ts":"2026-12-08T11:01:00+08:00"}

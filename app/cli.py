@@ -8,6 +8,7 @@ from app.cli_args import parser
 from app.errors import BusinessError, PayloadTooLarge
 from app.http_api import create_server
 from app.jsoncodec import MAX_BODY, dump, load, object_value
+from app.ratio import format_ratio, parse_tz_offset
 from app.service import CatalogService
 
 
@@ -51,6 +52,18 @@ def command_handler(args, service, actor):
         return {"events": service.events(actor, args.after)}
     if command == "measurements":
         return service.measurements(actor, args.generation)
+    if command == "ratio":
+        loaded = service.ratio_load_file(actor, args.data) if args.data else None
+        tz_offset = parse_tz_offset(args.tz) if args.tz is not None else None
+        result = service.item_ratio(actor, window=args.window, at=args.at,
+                                     tz_offset_seconds=tz_offset)
+        if args.format == "number":
+            # 接单组零点一刻回看：标准输出只有一个数。
+            sys.stdout.write(format_ratio(result["ratio"]) + "\n")
+            return None
+        if loaded is not None:
+            result = {**result, "loaded": loaded}
+        return result
     body = input_file(args.input)
     if command == "search":
         return service.search(actor, body, args.observe)

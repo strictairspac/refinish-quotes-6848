@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.errors import Unavailable
-from app.schema import SCHEMA, VERSION
+from app.schema import SCHEMA, VERSION, migrate
 
 
 class Store:
@@ -19,11 +19,30 @@ class Store:
 
     def initialize(self):
         self.path.parent.mkdir(exist_ok=True, parents=True)
+        try:
+            probe = self.connect()
+        except sqlite3.Error as error:
+            raise Unavailable("Database cannot be opened") from error
+        try:
+            version = probe.execute("PRAGMA user_version").fetchone()[0]
+            journal_mode = probe.execute("PRAGMA journal_mode").fetchone()[0]
+        except sqlite3.Error as error:
+            probe.close()
+            raise Unavailable("Database cannot be opened") from error
+        finally:
+            probe.close()
+        if version > VERSION:
+            raise Unavailable("Database was written by a newer version")
+        # 已是当前版本且处于 WAL：无需任何 DDL/写事务（CLI 高频回读的快路径）。
+        if version == VERSION and journal_mode == "wal":
+            return
         with self.transaction(write=True, prepare=True) as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
                 raise Unavailable("Database was written by a newer version")
             if version != VERSION:
+                if version > 0:
+                    migrate(db, version)
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         db.execute(statement)

@@ -30,6 +30,21 @@ def parser():
     responses.add_argument("input")
     metrics = commands.add_parser("measurements", help="Read indicators for a released version")
     metrics.add_argument("generation", type=int)
+    ratio_cmd = commands.add_parser(
+        "ratio", help="Look back at the latest day's item-count selection ratio; prints one number")
+    ratio_cmd.add_argument("--window", default="settled_day",
+                           help="settled_day = just-ended settlement day (default); "
+                                "rolling_24h = trailing 24 hours to --at")
+    ratio_cmd.add_argument("--at", default=None,
+                           help="Reference instant as ISO8601 (offset aware) or epoch seconds/ms; "
+                                "naive times use the business timezone")
+    ratio_cmd.add_argument("--tz", default=None,
+                          help="Business timezone offset in hours (e.g. 8 or -5) or +08:00; "
+                               "defaults to CATALOG_RATIO_TZ_OFFSET or +08:00")
+    ratio_cmd.add_argument("--data", default=None,
+                           help="Optional JSON/JSONL dataset file to idempotently load before reading")
+    ratio_cmd.add_argument("--format", choices=("number", "json"), default="number",
+                           help="number prints only the ratio (default); json prints full counts")
     changes = commands.add_parser("deltas", help="Page through staged change metadata")
     changes.add_argument("--after", type=int, default=0)
     changes.add_argument("--ceiling", type=int)

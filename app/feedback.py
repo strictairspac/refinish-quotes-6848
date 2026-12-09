@@ -1,6 +1,7 @@
 from collections import Counter
 from uuid import uuid4
 
+from app import ratio
 from app.errors import BusinessError, Forbidden, Missing
 from app.jsoncodec import dump, load, text
 
@@ -12,6 +13,9 @@ def expose(db, actor, generation, result):
     ids = list(dict.fromkeys(item["id"] for item in result["items"]))
     db.execute("INSERT INTO impressions(id,actor,generation,ids) VALUES (?,?,?,?)",
                (impression, actor, generation, dump(ids)))
+    # 同步摊平为件级展示事实，供「按件数挑中比例」回读；与曝光记录同一事务。
+    ratio.insert_display(db, display_id=impression, items=ids, actor=actor,
+                         source="search-observe")
     return impression
 
 
@@ -30,6 +34,14 @@ def record(db, actor, payload):
         raise BusinessError("Item was absent from the recorded response")
     saved = db.execute("INSERT OR IGNORE INTO responses(impression,item,event) VALUES (?,?,?)",
                        (key, item, event)).rowcount == 1
+    if event == "selected":
+        # 选择身份对同一曝光条目稳定：重试同一反馈共用 selection_id，只计一次。
+        event_time = payload.get("ts", payload.get("timestamp", payload.get("at")))
+        ratio.record_pick(
+            db, selection_id=f"feedback:{key}:{item}:selected",
+            display_id=key, item_id=item,
+            t_ms=event_time if event_time is not None else ratio.now_ms(),
+            actor=actor)
     return {"impression_id": key, "item_id": item, "event": event,
             "generation": row["generation"], "recorded": saved}
 

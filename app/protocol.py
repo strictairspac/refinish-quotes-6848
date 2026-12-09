@@ -2,6 +2,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from app.errors import BusinessError, Missing, PayloadTooLarge
 from app.jsoncodec import MAX_BODY, load, object_value
+from app.ratio import parse_tz_offset
 
 
 def read_body(handler):
@@ -55,6 +56,11 @@ def dispatch_get(service, actor, path, query):
         return {"events": service.events(actor, query_integer(query, "after", 0))}
     if path == "/v1/measurements":
         return service.measurements(actor, query_integer(query, "generation"))
+    if path == "/v1/ratio":
+        tz_raw = query.get("tz")
+        tz_offset = parse_tz_offset(tz_raw) if tz_raw is not None else None
+        return service.item_ratio(actor, window=query.get("window", "settled_day"),
+                                  at=query.get("at"), tz_offset_seconds=tz_offset)
     raise Missing("No such endpoint")
 
 
@@ -65,6 +71,8 @@ def dispatch_post(service, actor, path, payload, key):
         return service.preview(actor, payload)
     if path == "/v1/feedback":
         return service.add_feedback(actor, payload)
+    if path == "/v1/ratio/pick":
+        return service.ratio_record_pick(actor, payload)
     commands = {"ingest", "stage", "publish", "rollback", "operate"}
     prefix = "/v1/"
     if path.startswith(prefix) and path[len(prefix):] in commands:
